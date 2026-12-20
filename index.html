@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Un ramo infinito para ti</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Quicksand:wght@500;600&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 38%, #241017 0%, #0d0709 62%, #050304 100%);
+      font-family: "Quicksand", -apple-system, BlinkMacSystemFont, sans-serif;
+      color: #fff;
+      touch-action: none;
+    }
+    canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+    .top-bar {
+      position: fixed;
+      top: 14px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 10;
+      pointer-events: none;
+    }
+    .hint {
+      font-size: 0.74rem;
+      color: rgba(255, 224, 232, 0.62);
+      letter-spacing: 0.02em;
+    }
+    .replay-btn {
+      pointer-events: auto;
+      background: rgba(255, 214, 224, 0.1);
+      border: 1px solid rgba(255, 200, 215, 0.28);
+      color: #ffe8ee;
+      border-radius: 999px;
+      padding: 6px 13px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+    }
+    .replay-btn:active { transform: scale(0.96); }
+    .dedication {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 34px;
+      text-align: center;
+      padding: 0 20px;
+      z-index: 10;
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(12px);
+      transition: opacity 1.1s ease, transform 1.1s ease;
+    }
+    .dedication.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .dedication-text {
+      font-family: "Great Vibes", cursive;
+      font-size: clamp(2.1rem, 7.5vw, 3.1rem);
+      line-height: 1.15;
+      color: #ffd6c4;
+      text-shadow:
+        0 0 14px rgba(255, 165, 175, 0.55),
+        0 0 32px rgba(235, 110, 140, 0.35);
+    }
+  </style>
+</head>
+<body>
+  <div class="top-bar">
+    <span class="hint">Arrastra para girar</span>
+    <button class="replay-btn" id="replayBtn">Volver a armar</button>
+  </div>
+
+  <canvas id="scene"></canvas>
+
+  <div class="dedication" id="dedication">
+    <p class="dedication-text" id="dedicationText">Un ramo infinito para ti</p>
+  </div>
+
+  <script>
+    // Cambia aquí la frase si quieres personalizarla
+    const FRASE_FINAL = "Un ramo infinito para ti";
+    document.getElementById("dedicationText").textContent = FRASE_FINAL;
+
+    const canvas = document.getElementById("scene");
+    const ctx = canvas.getContext("2d");
+
+    const lowCanvas = document.createElement("canvas");
+    const lowCtx = lowCanvas.getContext("2d");
+    const PIXEL_W = 148;
+    const PIXEL_H = 228;
+    lowCanvas.width = PIXEL_W;
+    lowCanvas.height = PIXEL_H;
+
+    let vw = window.innerWidth;
+    let vh = window.innerHeight;
+
+    function resize() {
+      vw = Math.max(1, window.innerWidth);
+      vh = Math.max(1, window.innerHeight);
+      canvas.width = vw;
+      canvas.height = vh;
+      ctx.imageSmoothingEnabled = false;
+      lowCtx.imageSmoothingEnabled = false;
+    }
+    resize();
+    window.addEventListener("resize", resize);
+
+    let seed = 20261220;
+    const rand = () => {
+      seed = (seed * 1664525 + 1013904223) % 4294967296;
+      return seed / 4294967296;
+    };
+
+    const voxels = [];
+    const addVoxel = (x, y, z, color, layer) => {
+      voxels.push({
+        x: Math.round(x),
+        y: Math.round(y),
+        z: Math.round(z),
+        color,
+        layer
+      });
+    };
+
+    // Capa 0: Tallos y hojas románticas
+    const stemColors = ["#284e2e", "#36693c", "#4b8549", "#5ea155"];
+    const stems = [
+      { tx: -11, ty: -16, tz: 2 },
+      { tx: -6,  ty: -22, tz: -3 },
+      { tx: 0,   ty: -25, tz: 4 },
+      { tx: 6,   ty: -21, tz: -2 },
+      { tx: 11,  ty: -16, tz: 1 },
+      { tx: -3,  ty: -17, tz: 7 },
+      { tx: 4,   ty: -15, tz: -6 }
+    ];
+    stems.forEach((s, idx) => {
+      for (let t = 0; t <= 24; t++) {
+        const k = t / 24;
+        addVoxel(
+          k * s.tx,
+          19 - k * (19 + s.ty),
+          k * s.tz,
+          stemColors[(t + idx) % stemColors.length],
+          0
+        );
+      }
+      const dir = idx % 2 === 0 ? -1 : 1;
+      for (let l = 1; l <= 7; l++) {
+        addVoxel(
+          s.tx * 0.65 + dir * l,
+          4 - l * 1.4,
+          s.tz * 0.5,
+          l > 4 ? "#6bb361" : "#386d3d",
+          0
+        );
+      }
+    });
+
+    // Capa 1: Papel kraft cálido
+    const wrapPalette = ["#9f7956", "#be956e", "#d8b48f", "#ecd1b2"];
+    for (let y = -4; y <= 24; y++) {
+      const p = (y + 4) / 28;
+      const radius = 3.5 + p * 17;
+      const steps = Math.max(10, Math.floor(radius * 3.3));
+      for (let i = 0; i < steps; i++) {
+        const a = (i / steps) * Math.PI * 2;
+        const fold = Math.sin(a * 5 + y * 0.14) * 1.5;
+        const r = radius + fold;
+        const x = Math.cos(a) * r;
+        const z = Math.sin(a) * r * 0.72;
+        const shade = Math.cos(a - 0.55);
+        const color =
+          shade > 0.4 ? wrapPalette[3] :
+          shade > 0.0 ? wrapPalette[2] :
+          shade > -0.45 ? wrapPalette[1] : wrapPalette[0];
+        addVoxel(x, y, z, color, 1);
+      }
+    }
+
+    // Capa 2: Rosas y tulipanes en tonos rubor y rosa suave
+    const flowerCenters = [
+      { cx: -11, cy: -17, cz: 2,  scale: 0.92, rose: false },
+      { cx: -6,  cy: -23, cz: -3, scale: 1.02, rose: true },
+      { cx: 0,   cy: -26, cz: 4,  scale: 1.12, rose: true },
+      { cx: 6,   cy: -22, cz: -2, scale: 1.0,  rose: false },
+      { cx: 12,  cy: -16, cz: 1,  scale: 0.92, rose: true },
+      { cx: -2,  cy: -18, cz: 7,  scale: 0.96, rose: false },
+      { cx: 4,   cy: -15, cz: -6, scale: 0.88, rose: true }
+    ];
+    const petals = ["#c85a76", "#df7b95", "#f3a8bc", "#ffd6e1", "#fff0f4"];
+
+    flowerCenters.forEach((f, fIdx) => {
+      const count = f.rose ? 8 : 6;
+      for (let p = 0; p < count; p++) {
+        const baseAngle = (p / count) * Math.PI * 2 + fIdx * 0.65;
+        for (let h = 0; h <= 7; h++) {
+          const ring = f.rose ? (1.1 + (7 - h) * 0.55) : (1.5 + h * 0.72);
+          const open = ring * f.scale;
+          const x = f.cx + Math.cos(baseAngle) * open;
+          const z = f.cz + Math.sin(baseAngle) * open;
+          const y = f.cy - h * 1.1 * f.scale + Math.abs(h - 3.5) * 0.22;
+          const col =
+            h >= 6 ? petals[4] :
+            h >= 4 ? petals[3] :
+            h >= 2 ? petals[2] : petals[1];
+          addVoxel(x, y, z, col, 2);
+          if (h === 1 || h === 2) {
+            addVoxel(x, y + 0.5, z, petals[0], 2);
+          }
+        }
+      }
+    });
+
+    // Capa 3: Listón satinado y moño
+    const ribbonMain = "#e89cb2";
+    const ribbonHi = "#ffd6e2";
+    for (let x = -8; x <= 8; x++) {
+      addVoxel(x, 12, 11.5, x % 2 === 0 ? ribbonHi : ribbonMain, 3);
+      addVoxel(x, 13, 11.5, ribbonMain, 3);
+    }
+    for (let t = -6; t <= 6; t++) {
+      const arch = Math.sin((t / 6) * Math.PI) * 3.4;
+      addVoxel(t, 12 - arch, 13, ribbonHi, 3);
+      addVoxel(t, 13 + arch * 0.35, 13, ribbonMain, 3);
+    }
+    for (let d = 0; d < 9; d++) {
+      addVoxel(-3.2 - d * 0.45, 14 + d, 12.5, ribbonMain, 3);
+      addVoxel(3.2 + d * 0.45, 14 + d, 12.5, ribbonMain, 3);
+    }
+
+    // Polvo dorado y rosado flotante
+    const sparkles = Array.from({ length: 42 }, () => ({
+      x: (rand() - 0.5) * 64,
+      y: -40 + rand() * 72,
+      z: (rand() - 0.5) * 40,
+      phase: rand() * Math.PI * 2,
+      color: rand() > 0.45 ? "#ffd7c4" : "#f7b8c9"
+    }));
+
+    voxels.sort((a, b) => a.layer - b.layer || a.y - b.y);
+
+    let rotY = 0.22;
+    let targetRotY = 0.22;
+    let isDragging = false;
+    let lastX = 0;
+    let startTime = performance.now();
+    const dedicationEl = document.getElementById("dedication");
+
+    canvas.addEventListener("pointerdown", (e) => {
+      isDragging = true;
+      lastX = e.clientX;
+    });
+    window.addEventListener("pointermove", (e) => {
+      if (!isDragging) return;
+      targetRotY += (e.clientX - lastX) * 0.012;
+      lastX = e.clientX;
+    });
+    window.addEventListener("pointerup", () => { isDragging = false; });
+
+    document.getElementById("replayBtn").addEventListener("click", () => {
+      startTime = performance.now();
+      dedicationEl.classList.remove("show");
+    });
+
+    function render(now) {
+      const elapsed = (now - startTime) / 1000;
+      const progress = Math.min(1, elapsed / 4.4);
+      const visibleCount = Math.floor(voxels.length * progress);
+
+      if (progress >= 1) {
+        dedicationEl.classList.add("show");
+      }
+
+      if (!isDragging) targetRotY += 0.0035;
+      rotY += (targetRotY - rotY) * 0.08;
+
+      lowCtx.clearRect(0, 0, PIXEL_W, PIXEL_H);
+
+      const cosY = Math.cos(rotY);
+      const sinY = Math.sin(rotY);
+      const scale = 2.15;
+      const cx = PIXEL_W * 0.5;
+      const cy = PIXEL_H * 0.52;
+
+      const projected = [];
+      for (let i = 0; i < visibleCount; i++) {
+        const v = voxels[i];
+        const rx = v.x * cosY - v.z * sinY;
+        const rz = v.z * cosY + v.x * sinY;
+        const persp = 120 / (120 + rz);
+        const sx = Math.round(cx + rx * scale * persp);
+        const sy = Math.round(cy + v.y * scale * persp);
+        const size = Math.max(2, Math.round(scale * persp * 1.15));
+        projected.push({ sx, sy, rz, size, color: v.color });
+      }
+      projected.sort((a, b) => b.rz - a.rz);
+
+      for (const p of projected) {
+        lowCtx.fillStyle = p.color;
+        lowCtx.fillRect(p.sx, p.sy, p.size, p.size);
+      }
+
+      for (const s of sparkles) {
+        const floatY = s.y + Math.sin(elapsed * 1.6 + s.phase) * 3.5;
+        const rx = s.x * cosY - s.z * sinY;
+        const rz = s.z * cosY + s.x * sinY;
+        const persp = 120 / (120 + rz);
+        const sx = Math.round(cx + rx * scale * persp);
+        const sy = Math.round(cy + floatY * scale * persp);
+        lowCtx.fillStyle = s.color;
+        lowCtx.fillRect(sx, sy, 2, 2);
+      }
+
+      ctx.clearRect(0, 0, vw, vh);
+      const ratio = Math.min(vw / PIXEL_W, vh / PIXEL_H);
+      const dw = Math.round(PIXEL_W * ratio);
+      const dh = Math.round(PIXEL_H * ratio);
+      const dx = Math.round((vw - dw) / 2);
+      const dy = Math.round((vh - dh) / 2 - 14);
+      ctx.drawImage(lowCanvas, dx, dy, dw, dh);
+
+      requestAnimationFrame(render);
+    }
+
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>
